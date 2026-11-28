@@ -62,7 +62,9 @@ export class CertificateRenderer {
                 if (id === "custom") {
                     if (!this.design.customFont) throw new Error("Custom font selected but not uploaded.");
                     pdf.registerFontkit(fontkit);
-                    font = await pdf.embedFont(this.design.customFont.bytes, { subset: true });
+                    // Embed the full font: @pdf-lib/fontkit's subsetter corrupts many fonts (especially OTF/CFF),
+                    // which makes PDF viewers drop random glyphs.
+                    font = await pdf.embedFont(this.design.customFont.bytes, { subset: false });
                 } else {
                     font = await pdf.embedFont(STANDARD_FONTS[id]);
                 }

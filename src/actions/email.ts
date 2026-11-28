@@ -35,8 +35,25 @@ async function assertPublicHost(host: string) {
     }
 }
 
+/** Catches common paste mistakes in the host field and says how to fix them. */
+function validateHost(host: string): string | null {
+    if (isIP(host)) return null;
+    if (host.includes("://")) return `Enter just the hostname, without "${host.split("://")[0]}://".`;
+    const withPort = host.match(/^(.+):(\d+)$/);
+    if (withPort) return `Put the port in the Port field. Host should be "${withPort[1]}".`;
+    // Top-level domains never contain digits, so trailing digits are almost always a port pasted onto the host.
+    const gluedPort = host.match(/^(.+\.[a-z]{2,})(\d{2,5})$/i);
+    if (gluedPort) return `The host "${host}" looks like it has the port ${gluedPort[2]} stuck to the end. Use "${gluedPort[1]}" and put the port in the Port field.`;
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i.test(host)) {
+        return `"${host}" isn't a valid hostname.`;
+    }
+    return null;
+}
+
 function validateConfig(config: SMTPConfig): string | null {
     if (!config?.host?.trim() || !config.user?.trim() || !config.pass) return "SMTP host, username and password are required.";
+    const hostError = validateHost(config.host.trim());
+    if (hostError) return hostError;
     const port = Number(config.port);
     if (!Number.isInteger(port) || port < 1 || port > 65535) return "SMTP port must be a number between 1 and 65535.";
     const from = config.fromEmail?.trim();
